@@ -94,7 +94,7 @@ FROM MONTHLY_PERFORMANCE WHERE AUC < 0.75;
 
 SELECT * FROM ALERTS ORDER BY MONTH, ALERT;
 
--- Expected (seed 11): INPUT_DRIFT from 2026-07 (PSI ~3.0); SEGMENT_MISCALIBRATION for
+-- Expected (seed 11): INPUT_DRIFT from 2026-07 (PSI ~0.36-0.38); SEGMENT_MISCALIBRATION for
 -- telehealth from 2026-07 (predicted ~0.24-0.25 vs actual ~0.31-0.35); AUC_DROP from about 2026-07/08.
 -- Overall predicted vs actual stays close (~0.27 vs ~0.28), which is why the
 -- overall number alone would have hidden the telehealth problem.

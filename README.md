@@ -42,7 +42,7 @@ Same staff time, about 16% more no-shows reached than the rule.
 | 2026-10 | 28.8% | 28.3% | 0.738 | **2.98** | **25.0% vs 34.3%** |
 
 **The lesson: the loudest alarm wasn't the one that mattered.**
-- Input drift on lead time was enormous (PSI ~3.0, where 0.25 is "major"). But lead time is a model feature, so the model *adjusted*: overall predicted vs actual stayed within about a point.
+- Input drift on lead time was major (PSI ~0.37 in Snowflake, where 0.25 is "major"). But lead time is a model feature, so the model *adjusted*: overall predicted vs actual stayed within about a point.
 - The real damage was hidden in one segment. Telehealth no-shows rose in a way no input could explain, and the model under-predicted them by about 10 points. Those patients quietly dropped down the call list. Only the **segment calibration** check caught it.
 
 **Retrain and decide.** The promotion rule, written before seeing results: promote V2 only if AUC improves **and** the telehealth gap shrinks. On Sep–Oct 2026:
