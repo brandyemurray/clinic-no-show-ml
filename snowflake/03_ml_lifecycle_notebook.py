@@ -105,7 +105,7 @@ serve = load("SPLIT = 'SERVE'")
 scores_v1 = score(serve, mv1, "V1")
 session.write_pandas(scores_v1, "SCORES", database="CLINIC_ML", schema="ML",
                      auto_create_table=True, overwrite=True)
-scores_v1.groupby("MONTH")[["NO_SHOW", "SCORE"]].mean().round(3)
+scores_v1.groupby("MONTH")[["NO_SHOW", "SCORE"]].mean().round(3).reset_index()
 
 # %% 6. Monthly performance (AUC needs Python) -> MONITOR.MONTHLY_PERFORMANCE --
 perf = (scores_v1.groupby("MONTH")
