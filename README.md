@@ -19,7 +19,7 @@ A fictional ambulatory network, **Cedar Valley Medical Group** (12 clinics), los
 | Retrain + decide | V2 vs V1 (champion/challenger) with a promotion rule written down first | notebook cells 7–8 |
 | Document | Model card | `docs/model_card.md` |
 
-## Results (seed 11)
+## Results (seed 11, run end to end in Snowflake on Nov 30, 2026)
 
 **The model earns its place.** On the Q1 2026 holdout (18.9% no-show rate):
 
@@ -37,12 +37,12 @@ Same staff time, about 16% more no-shows reached than the rule.
 
 | Month | Actual | Predicted (v1) | AUC | Lead-time drift (PSI) | Telehealth: predicted vs actual |
 |---|---|---|---|---|---|
-| 2026-06 | 18.9% | 19.3% | 0.772 | 0.00 | 16.3% vs 15.4% |
-| 2026-07 | 27.9% | 26.9% | 0.750 | **2.99** | **24.5% vs 35.0%** |
-| 2026-10 | 28.8% | 28.3% | 0.738 | **2.98** | **25.0% vs 34.3%** |
+| 2026-06 | 18.9% | 19.3% | 0.772 | below 0.25 (no alert) | 16.3% vs 15.4% |
+| 2026-07 | 27.9% | 26.9% | 0.750 | **0.376** | **24.5% vs 35.0%** |
+| 2026-10 | 28.8% | 28.3% | 0.738 | **0.364** | **25.0% vs 34.3%** |
 
 **The lesson: the loudest alarm wasn't the one that mattered.**
-- Input drift on lead time was major (PSI ~0.37 in Snowflake, where 0.25 is "major"). But lead time is a model feature, so the model *adjusted*: overall predicted vs actual stayed within about a point.
+- Input drift on lead time was major (PSI ~0.37, where 0.25 is "major"). But lead time is a model feature, so the model *adjusted*: overall predicted vs actual stayed within about a point.
 - The real damage was hidden in one segment. Telehealth no-shows rose in a way no input could explain, and the model under-predicted them by about 10 points. Those patients quietly dropped down the call list. Only the **segment calibration** check caught it.
 
 **Retrain and decide.** The promotion rule, written before seeing results: promote V2 only if AUC improves **and** the telehealth gap shrinks. On Sep–Oct 2026:
@@ -54,13 +54,43 @@ Same staff time, about 16% more no-shows reached than the rule.
 
 V2 was promoted. It didn't fully close the telehealth gap, because only two months of post-change data existed. The recommendation is in the model card: retrain monthly until the gap is under 3 points, and ask the clinics what changed for telehealth (a feature the model doesn't have yet).
 
+## Screenshots from the Snowflake run
+
+**The model beats the rule** (notebook cell 2):
+
+![Holdout metrics: AUC 0.769 vs 0.725 for the rule; calls precision 49.6% vs 42.8%; recall 44.6% vs 38.5%](docs/images/baseline-vs-model.png)
+
+**Fairness by payer** (payer is not a model input):
+
+![Payer table: commercial, Medicaid, Medicare and self-pay with AUC between 0.74 and 0.78](docs/images/fairness-by-payer.png)
+
+**Registered in the Snowflake Model Registry:**
+
+![NO_SHOW_MODEL logged to CLINIC_ML.ML with default version V1](docs/images/registry-v1.png)
+
+**Monthly performance after deployment.** Overall predicted vs actual stays close even after July. Calls precision *rises*, but only because many more patients no-show, not because the model got better:
+
+![Monthly AUC slipping from 0.77 to 0.74 while predicted and actual rates stay within about a point](docs/images/monthly-performance.png)
+
+**The alerts.** Input drift is loud; the real problem is telehealth miscalibration (predicted ~24% vs actual 31–35%):
+
+![ALERTS view: INPUT_DRIFT, AUC_DROP and SEGMENT_MISCALIBRATION for telehealth every month from July to October](docs/images/alerts.png)
+
+**Champion vs challenger, then promotion.** Rows are AUC, Brier, calls precision, calls recall and telehealth gap:
+
+![V1 vs V2 on Sep–Oct 2026: V2 wins on every metric](docs/images/champion-challenger.png)
+
+![V2 logged and promoted to the default version](docs/images/promotion.png)
+
 ## Run it
 
 1. `cd generator && python generate_appointments.py` (needs numpy and pandas). Creates `data/appointments.csv`.
-2. Optional dry run: `cd local && python validate_lifecycle.py` (adds scikit-learn and xgboost). Prints every number above.
-3. Snowflake: run `01_setup_and_load.sql` (upload the CSV to the `LANDING` stage when it says), then `02_features.sql`.
-4. Create a Snowflake Notebook in `CLINIC_ML.ML` on `ML_WH`, add packages `snowflake-ml-python`, `xgboost`, `scikit-learn`, and paste the cells from `03_ml_lifecycle_notebook.py`.
-5. Run `04_monitoring.sql` after notebook cell 6 to see the drift and alerts; then run cells 7–8.
+2. Optional dry run: `cd local && python validate_lifecycle.py` (adds scikit-learn and xgboost). Prints the numbers above (PSI differs; see below).
+3. Snowflake: run `01_setup_and_load.sql` (upload the CSV, or a gzipped copy, to the `LANDING` stage when it says, or load it straight into the table with Snowsight's Load Data dialog and the `CSV_HEADER` file format), then `02_features.sql`. Expect 201,697 rows.
+4. Import `snowflake/03_ml_lifecycle_notebook.ipynb` as a Snowflake Notebook in `CLINIC_ML.ML`. On the Python 3.12 container runtime the packages are already installed; on a warehouse runtime, add `snowflake-ml-python`, `xgboost`, `scikit-learn` and `pandas`. Run cells 1–6.
+5. Run `04_monitoring.sql` to see the drift and alerts; then run cells 7–8.
+
+Lessons from the real run, already fixed in the code: Snowpark returns small number columns as `int8` (widen them before arithmetic), Workspace notebooks start without a current database (set it in cell 1), and `ROWS` is a reserved word. The local dry run computes PSI with different bins, so it reports a larger PSI (~3.0) than Snowflake (~0.37); both are well past the 0.25 threshold.
 
 ## Design choices
 
