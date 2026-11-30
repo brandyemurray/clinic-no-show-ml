@@ -29,7 +29,11 @@ PARAMS = dict(n_estimators=300, max_depth=4, learning_rate=0.08, subsample=0.9,
 
 
 def load(where):
-    return session.sql(f"SELECT * FROM CLINIC_ML.FEATURES.APPOINTMENT_FEATURES WHERE {where}").to_pandas()
+    df = session.sql(f"SELECT * FROM CLINIC_ML.FEATURES.APPOINTMENT_FEATURES WHERE {where}").to_pandas()
+    # Snowpark returns small NUMBER columns as int8/int16; widen them so arithmetic can't overflow.
+    for c in NUMERIC + ["NO_SHOW"]:
+        df[c] = pd.to_numeric(df[c]).astype("float64")
+    return df
 
 
 def features(df, cols=None):
