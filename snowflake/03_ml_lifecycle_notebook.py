@@ -18,6 +18,8 @@ from xgboost import XGBClassifier
 
 session = get_active_session()
 session.use_warehouse("ML_WH")
+session.use_database("CLINIC_ML")   # Workspace notebooks start with no current database
+session.use_schema("ML")
 reg = Registry(session=session, database_name="CLINIC_ML", schema_name="ML")
 
 NUMERIC = ["LEAD_TIME_DAYS", "APPT_HOUR", "DAY_OF_WEEK", "PRIOR_APPOINTMENTS", "PRIOR_NO_SHOWS",
