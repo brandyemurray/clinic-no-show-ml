@@ -75,7 +75,8 @@ metrics_v1
 fair = (holdout.groupby("PAYER")
         .apply(lambda g: pd.Series({"n": len(g), "actual_rate": g.NO_SHOW.mean(), "mean_score": g.V1.mean(),
                                     "auc": roc_auc_score(g.NO_SHOW, g.V1)}))
-        .round(3))
+        .round(3)
+        .reset_index())
 fair
 
 # %% 4. Register v1 ------------------------------------------------------------
