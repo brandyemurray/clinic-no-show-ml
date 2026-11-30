@@ -136,7 +136,7 @@ def summarize(col):
             "telehealth_gap": float(round(tele[col].mean() - tele.NO_SHOW.mean(), 3))}
 
 champion, challenger = summarize("V1"), summarize("V2")
-pd.DataFrame({"V1 (champion)": champion, "V2 (challenger)": challenger})
+pd.DataFrame({"V1 (champion)": champion, "V2 (challenger)": challenger}).rename_axis("METRIC").reset_index()
 
 # %% 8. Promote only if the challenger wins on the agreed rule ----------------
 # Rule (decided before looking at results): higher AUC AND a smaller telehealth
