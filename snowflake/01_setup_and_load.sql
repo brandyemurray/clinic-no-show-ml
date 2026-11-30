@@ -1,0 +1,53 @@
+-- 01_setup_and_load.sql
+-- Database, schemas, warehouse and the raw appointments table.
+-- Run in a Snowsight worksheet (SYSADMIN on a trial is fine).
+
+USE ROLE SYSADMIN;
+
+CREATE WAREHOUSE IF NOT EXISTS ML_WH
+  WAREHOUSE_SIZE = XSMALL AUTO_SUSPEND = 60 AUTO_RESUME = TRUE INITIALLY_SUSPENDED = TRUE;
+
+CREATE DATABASE IF NOT EXISTS CLINIC_ML;
+CREATE SCHEMA IF NOT EXISTS CLINIC_ML.RAW;       -- appointments as generated
+CREATE SCHEMA IF NOT EXISTS CLINIC_ML.FEATURES;  -- model-ready features
+CREATE SCHEMA IF NOT EXISTS CLINIC_ML.ML;        -- model registry, scores
+CREATE SCHEMA IF NOT EXISTS CLINIC_ML.MONITOR;   -- drift, calibration, alerts
+
+USE WAREHOUSE ML_WH;
+USE SCHEMA CLINIC_ML.RAW;
+
+CREATE FILE FORMAT IF NOT EXISTS CSV_HEADER
+  TYPE = CSV SKIP_HEADER = 1 FIELD_OPTIONALLY_ENCLOSED_BY = '"';
+
+CREATE STAGE IF NOT EXISTS LANDING FILE_FORMAT = CSV_HEADER;
+
+CREATE OR REPLACE TABLE APPOINTMENTS (
+  APPOINTMENT_ID      NUMBER,
+  APPOINTMENT_DATE    DATE,
+  CLINIC_ID           STRING,
+  PATIENT_ID          NUMBER,
+  SPECIALTY           STRING,
+  VISIT_TYPE          STRING,
+  APPT_HOUR           NUMBER,
+  DAY_OF_WEEK         NUMBER,
+  LEAD_TIME_DAYS      NUMBER,
+  REMINDER_SENT       BOOLEAN,
+  NEW_PATIENT         BOOLEAN,
+  PRIOR_APPOINTMENTS  NUMBER,
+  PRIOR_NO_SHOWS      NUMBER,
+  DISTANCE_MILES      FLOAT,
+  AGE_BAND            STRING,
+  PAYER               STRING,     -- fairness checks only; never a model feature
+  NO_SHOW             NUMBER
+);
+
+-- Upload data/appointments.csv to @CLINIC_ML.RAW.LANDING first
+-- (Snowsight: Data > Databases > CLINIC_ML > RAW > Stages > LANDING > + Files).
+COPY INTO APPOINTMENTS FROM @LANDING PATTERN = '.*appointments.*\\.csv.*';
+
+-- Expect 201,697 rows (seed 11).
+SELECT COUNT(*) AS ROWS_LOADED,
+       ROUND(AVG(NO_SHOW), 3) AS NO_SHOW_RATE,
+       MIN(APPOINTMENT_DATE) AS FIRST_DAY,
+       MAX(APPOINTMENT_DATE) AS LAST_DAY
+FROM APPOINTMENTS;
